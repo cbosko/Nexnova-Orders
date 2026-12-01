@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexnova Orders</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --navy:#082B4D; --teal:#0C7F82; --teal-l:#E0F7F7; --gray:#6B7280; --lgray:#F5F7F9; --mgray:#E2E8EA; --red:#B42318; --red-l:#FEE4E2; --green:#065F46; --green-l:#D1FAE5; --amber:#92400E; --amber-l:#FEF3C7; --blue:#1E40AF; --blue-l:#DBEAFE; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--lgray); color:#1A1A1A; font-size:14px; }
+  h1,h2,h3 { margin:0; }
+  button { font:inherit; cursor:pointer; }
+  input, select, textarea { font:inherit; padding:7px 9px; border:1px solid var(--mgray); border-radius:6px; background:#fff; min-width:0; }
+  textarea { width:100%; min-height:60px; }
+  a { color:var(--teal); }
+  .hide { display:none !important; }
+  /* auth */
+  #auth { min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--navy); }
+  .auth-box { background:#fff; padding:34px; border-radius:12px; width:340px; }
+  .auth-box h1 { font-size:1.5rem; letter-spacing:.04em; color:var(--navy); font-weight:700; }
+  .auth-box .sub { color:var(--gray); font-size:.8rem; margin:4px 0 18px; }
+  .auth-box input { width:100%; margin-bottom:10px; }
+  /* header */
+  .top { background:var(--navy); color:#fff; padding:14px 24px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+  .top h1 { font-size:1.15rem; letter-spacing:.05em; font-weight:700; }
+  .top nav { display:flex; gap:4px; }
+  .top nav button { background:transparent; color:#B9C7D6; border:0; padding:8px 14px; border-radius:6px; font-weight:600; }
+  .top nav button.on { background:#fff; color:var(--navy); }
+  .top .sp { flex:1; }
+  .top a, .top .link { color:#B9C7D6; font-size:.8rem; text-decoration:none; background:none; border:0; }
+  .wrap { max-width:1280px; margin:0 auto; padding:22px 24px 60px; }
+  .btn { background:#fff; border:1px solid var(--mgray); padding:8px 14px; border-radius:7px; font-weight:600; color:var(--navy); }
+  .btn:hover { border-color:var(--teal); color:var(--teal); }
+  .btn.pri { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .btn.pri:hover { background:#0d3a66; color:#fff; }
+  .btn.sm { padding:4px 9px; font-size:.78rem; }
+  .btn.del { color:var(--red); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .sp { flex:1; }
+  .card { background:#fff; border:1px solid var(--mgray); border-radius:10px; padding:18px 20px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px; }
+  .stat { background:#fff; border:1px solid var(--mgray); border-radius:10px; padding:12px 16px; }
+  .stat b { display:block; font-size:1.35rem; color:var(--navy); margin-top:2px; }
+  .stat span { font-size:.72rem; color:var(--gray); text-transform:uppercase; letter-spacing:.05em; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+  .chip { border:1px solid var(--mgray); background:#fff; border-radius:20px; padding:5px 12px; font-size:.8rem; font-weight:600; color:var(--gray); }
+  .chip.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--gray); padding:8px; border-bottom:2px solid var(--mgray); white-space:nowrap; }
+  td { padding:9px 8px; border-bottom:1px solid var(--mgray); vertical-align:middle; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--lgray); }
+  .tag { display:inline-block; padding:2px 9px; border-radius:12px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+  .st-new { background:var(--blue-l); color:var(--blue); } .st-sourcing { background:var(--amber-l); color:var(--amber); }
+  .st-packed { background:#EDE9FE; color:#5B21B6; } .st-shipped { background:var(--teal-l); color:var(--teal); }
+  .st-delivered { background:var(--green-l); color:var(--green); } .st-cancelled { background:#EEE; color:#666; }
+  .pay-unpaid { background:var(--red-l); color:var(--red); } .pay-partial { background:var(--amber-l); color:var(--amber); } .pay-paid { background:var(--green-l); color:var(--green); }
+  .muted { color:var(--gray); font-size:.8rem; }
+  .pos { color:var(--green); font-weight:600; } .neg { color:var(--red); font-weight:600; }
+  /* drawer / modal */
+  .shade { position:fixed; inset:0; background:rgba(8,43,77,.45); z-index:50; display:flex; justify-content:flex-end; }
+  .drawer { background:#fff; width:min(880px,100%); height:100%; overflow:auto; padding:22px 26px 60px; }
+  .modal { background:#fff; width:min(560px,94%); margin:auto; border-radius:12px; padding:22px 24px; max-height:92vh; overflow:auto; }
+  .shade.center { justify-content:center; align-items:center; }
+  .sec { margin-top:24px; }
+  .sec h3 { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--gray); margin-bottom:8px; padding-bottom:6px; border-bottom:2px solid var(--mgray); }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; }
+  .step { padding:7px 13px; border-radius:20px; border:1px solid var(--mgray); background:#fff; font-weight:600; font-size:.8rem; color:var(--gray); }
+  .step.done { background:var(--teal-l); color:var(--teal); border-color:#9ADFE6; }
+  .step.cur { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .grid2 label, .f label { display:block; font-size:.72rem; color:var(--gray); margin-bottom:3px; font-weight:600; }
+  .grid2 input, .grid2 select, .f input, .f select { width:100%; }
+  .f { margin-bottom:12px; }
+  td input { width:84px; text-align:right; padding:5px 7px; }
+  td input.wide { width:100%; text-align:left; }
+  .evt { display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--mgray); font-size:.85rem; }
+  .evt time { color:var(--gray); white-space:nowrap; font-size:.75rem; min-width:118px; padding-top:1px; }
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 18px; border-radius:8px; z-index:99; font-weight:600; }
+  #toast.err { background:var(--red); }
+  .modal.sheet { width:min(1040px,96%); }
+  .sheet-head { align-items:flex-end; gap:14px; margin-top:10px; }
+  .sheet-tot { display:flex; gap:26px; flex-wrap:wrap; background:var(--lgray); border-radius:8px; padding:10px 16px; margin:8px 0; position:sticky; top:-22px; z-index:2; }
+  .sheet-tot span { display:block; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--gray); } .sheet-tot b { font-size:1.05rem; }
+  .sheet-scroll { max-height:52vh; overflow:auto; border:1px solid var(--mgray); border-radius:8px; }
+  .sheet-scroll th { position:sticky; top:0; background:#fff; z-index:1; }
+  .sheet-scroll td input { width:92px; }
+  .split { display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start; }
+  .clist button { display:block; width:100%; text-align:left; padding:10px 12px; border:0; border-bottom:1px solid var(--mgray); background:#fff; }
+  .clist button.on { background:var(--teal-l); } .clist button b { display:block; }
+  @media (max-width:800px) { .split { grid-template-columns:1fr; } .grid2 { grid-template-columns:1fr; } .wrap { padding:14px; } }
+</style>
+<style id="modern-ui">
+/* Clean, clinical, white (same look as the calculator). */
+:root { --navy:#082B4D; --teal:#0E8FA0; --teal-l:#EEF7F9; --mgray:#E5E8ED; --lgray:#F6F7F9; --gray:#64748B; }
+body { background:#F6F7F9; -webkit-font-smoothing:antialiased; }
+#auth { background:#F6F7F9; }
+.auth-box { border:1px solid var(--mgray); box-shadow:0 10px 40px rgba(15,23,42,.08); border-radius:16px; }
+.auth-box input { border-radius:8px; padding:11px 12px; }
+.top { background:#fff; color:#082B4D; border-bottom:1px solid var(--mgray); padding:12px 32px; gap:28px; }
+.top h1 { color:#082B4D; font-size:1.05rem; letter-spacing:.06em; }
+.top h1 span { color:#94A3B8 !important; opacity:1 !important; font-weight:500 !important; letter-spacing:0; }
+.top nav { gap:2px; align-self:stretch; align-items:stretch; }
+.top nav button { background:transparent; color:#64748B; border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 14px; font-weight:500; margin-bottom:-13px; padding-bottom:20px; padding-top:20px; margin-top:-12px; margin-bottom:-12px; }
+.top nav button:hover { color:#0F172A; }
+.top nav button.on { background:transparent; color:#082B4D; border-bottom-color:#082B4D; font-weight:600; }
+.top a, .top .link { color:#64748B; }
+.wrap { max-width:1240px; padding:26px 32px 64px; }
+.card, .stat { border-radius:14px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+.stat span { font-weight:600; }
+.stat b { font-weight:600; letter-spacing:-.01em; }
+.btn { border-radius:8px; padding:9px 16px; font-weight:600; border:1px solid #E2E8F0; color:#0F172A; }
+.btn:hover { border-color:#94A3B8; color:#0F172A; }
+.btn.pri { background:#082B4D; border-color:#082B4D; color:#fff; }
+.btn.pri:hover { background:#0E3C6B; color:#fff; }
+.btn.del { color:#B42318; }
+input, select, textarea { border-radius:8px; border-color:#E2E8F0; }
+input:focus, select:focus, textarea:focus { outline:none; border-color:#082B4D; box-shadow:0 0 0 3px rgba(8,43,77,.08); }
+th { font-weight:600; letter-spacing:.07em; border-bottom:1px solid #E2E8F0; }
+td { border-bottom:1px solid #F1F5F9; }
+tr.click:hover td { background:#FAFBFC; }
+.chip { font-weight:500; border-color:#E2E8F0; }
+.chip.on { background:#082B4D; border-color:#082B4D; }
+.step.cur { background:#082B4D; border-color:#082B4D; }
+.modal, .drawer { box-shadow:0 20px 60px rgba(15,23,42,.18); }
+.modal { border-radius:16px; }
+.sheet-tot { background:#F6F7F9; border:1px solid var(--mgray); }
+.clist button.on { background:#EEF4F8; }
+.sec h3 { font-weight:600; border-bottom:1px solid var(--mgray); }
+.badge { display:inline-block; min-width:18px; padding:1px 6px; margin-left:6px; border-radius:10px; background:#DC2626; color:#fff; font-size:.7rem; font-weight:700; text-align:center; }
+.badge.hide { display:none; }
+tr.pendrow td { background:#FFFBEB; }
+.tag.aud-partner { background:#EDE9FE; color:#5B21B6; } .tag.aud-client { background:#E0F2FE; color:#075985; } .tag.aud-all { background:#F1F5F9; color:#475569; }
+.dest-wh { background:#FEF3C7; color:#92400E; } .dest-dir { background:#DCFCE7; color:#166534; }
+.ocard h3 { margin:0; }
+.prog { display:flex; margin-top:14px; }
+.prog .pg { flex:1; text-align:center; position:relative; font-size:.74rem; color:#94A3B8; font-weight:600; }
+.prog .pg i { display:block; width:14px; height:14px; border-radius:50%; background:#E2E8F0; margin:0 auto 5px; position:relative; z-index:1; }
+.prog .pg::before { content:''; position:absolute; top:6px; left:-50%; width:100%; height:2px; background:#E2E8F0; }
+.prog .pg:first-child::before { display:none; }
+.prog .pg.done i, .prog .pg.cur i { background:#082B4D; } .prog .pg.done::before, .prog .pg.cur::before { background:#082B4D; }
+.prog .pg.cur i { box-shadow:0 0 0 4px rgba(8,43,77,.15); } .prog .pg.done, .prog .pg.cur { color:#082B4D; }
+.addr { background:#F6F7F9; border:1px solid #E2E8F0; border-radius:8px; padding:10px 12px; line-height:1.5; font-size:.9rem; }
+.addr.warn { background:#FEF2F2; border-color:#FECACA; color:#B42318; }
+.shipbox { flex:1; min-width:260px; } .shipbox summary { cursor:pointer; display:inline-block; list-style:none; }
+.shipbox summary::-webkit-details-marker { display:none; }
+#viewPortal label { display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:#64748B; font-weight:600; margin-bottom:4px; }
+@media (max-width:640px) { .top { padding:10px 16px; } .wrap { padding:18px 14px 50px; } .prog .pg { font-size:.62rem; } }
+
+</style>
+</head>
+<body>
+
+<div id="auth">
+  <div class="auth-box">
+    <h1>NEXNOVA</h1>
+    <div class="sub" id="aSub">Orders · Sign in</div>
+    <input type="email" id="aEmail" placeholder="your@email.com" onkeydown="if(event.key==='Enter')signIn()">
+    <input type="password" id="aPass" placeholder="Password" onkeydown="if(event.key==='Enter')signIn()">
+    <div id="aSignup" class="hide"><input id="aName" placeholder="Your name"><input id="aCo" placeholder="Company"></div>
+    <button class="btn pri" id="aGo" style="width:100%" onclick="signIn()">Sign In →</button>
+    <div id="aErr" class="muted" style="color:var(--red);margin-top:10px"></div>
+    <div class="muted" style="margin-top:12px;text-align:center"><a href="#" id="aSwap" onclick="authMode(!AUTH_SIGNUP);return false">New here? Create an account</a></div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <div class="top">
+    <h1>NEXNOVA &nbsp;<span id="topSub" style="font-weight:400;opacity:.7">Orders</span></h1>
+    <nav>
+      <button id="navOrders" class="on" onclick="showView('orders')">Orders</button>
+      <button id="navClients" onclick="showView('clients')">Clients &amp; Prices</button>
+      <button id="navTeam" onclick="showView('team')">Team &amp; Access<span id="teamBadge" class="badge hide"></span></button>
+    </nav>
+    <div class="sp"></div>
+    <a id="calcLink" class="hide" href="#" target="_blank" rel="noopener">Quote builder ↗</a>
+    <span id="whoami" class="muted hide"></span>
+    <button class="link" onclick="signOut()">Sign out</button>
+  </div>
+  <div class="wrap">
+    <div id="setupMsg" class="card hide" style="border-color:var(--red);margin-bottom:16px"></div>
+    <div id="viewOrders"></div>
+    <div id="viewClients" class="hide"></div>
+    <div id="viewTeam" class="hide"></div>
+    <div id="viewPortal" class="hide"></div>
+  </div>
+</div>
+
+<div id="overlay"></div>
+<div id="toast" class="hide"></div>
+
+<script>
+const SUPA_URL = 'https://xipxjwsdwqkennkwfjmk.supabase.co';
+const SUPA_KEY = 'sb_publishable_Y0B8U4xP14FJTr92EOWwSw_UEAyQPXW';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+// Optional: the web address of the quote builder site (shows a link in the header). Leave blank to hide it.
+const CALC_URL = '';
+if (CALC_URL) { const l = document.getElementById('calcLink'); l.href = CALC_URL; l.classList.remove('hide'); }
+
+const STATUSES = [['new','New'],['sourcing','Sourcing'],['packed','Packed'],['shipped','Shipped'],['delivered','Delivered']];
+const STATUS_LABEL = Object.fromEntries(STATUSES.concat([['cancelled','Cancelled']]));
+const PAY_LABEL = { unpaid:'Unpaid', partial:'Part paid', paid:'Paid' };
+const CARRIERS = { UPS:n=>'https://www.ups.com/track?tracknum='+n, USPS:n=>'https://tools.usps.com/go/TrackConfirmAction?tLabels='+n,
+  FedEx:n=>'https://www.fedex.com/fedextrack/?trknbr='+n, DHL:n=>'https://www.dhl.com/en/express/tracking.html?AWB='+n };
+
+let user = null, clients = [], orders = [], catalog = [], view = 'orders', filter = 'open', search = '', curClient = null, openOrderId = null;
+let prices = [];          // price list rows for curClient
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const fdate = d => d ? new Date(d).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : '';
+const fdt = d => new Date(d).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = err ? 'err' : ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.className = 'hide', err ? 5000 : 2200); }
+function fail(e, what) { console.error(e); toast((what || 'Could not save') + ': ' + (e && e.message || e), true); }
+
+// ── auth ────────────────────────────────────────────────────────────────────
+let AUTH_SIGNUP = false, ROLE = 'admin', ME = null;
+function authMode(on) {
+  AUTH_SIGNUP = !!on; $('aSignup').classList.toggle('hide', !on); $('aErr').textContent = ''; $('aErr').style.color = 'var(--red)';
+  $('aGo').textContent = on ? 'Create account →' : 'Sign In →'; $('aSub').textContent = on ? 'Orders · Create your account' : 'Orders · Sign in';
+  $('aSwap').textContent = on ? 'Already have an account? Sign in' : 'New here? Create an account';
+}
+async function signIn() {
+  const email = $('aEmail').value.trim(), password = $('aPass').value;
+  if (!email || !password) { $('aErr').textContent = 'Enter your email and a password.'; return; }
+  if (AUTH_SIGNUP) {
+    if (password.length < 8) { $('aErr').textContent = 'Use a password with at least 8 characters.'; return; }
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: $('aName').value.trim(), company: $('aCo').value.trim() } } });
+    if (error) { $('aErr').textContent = error.message; return; }
+    if (data.session) { user = data.user; start(); return; }
+    $('aErr').style.color = 'var(--green)'; $('aErr').textContent = 'Account created. Check your email to confirm it, then sign in.'; return;
+  }
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { $('aErr').textContent = error.message; return; }
+  user = data.user; start();
+}
+async function signOut() { await sb.auth.signOut(); location.reload(); }
+(async () => { const { data } = await sb.auth.getSession(); if (data && data.session) { user = data.session.user; start(); } })();
+
+// Find out who this person is. If the roles table does not exist yet (portals SQL not run), behave as before: everyone is an admin.
+async function loadRole() {
+  const r = await sb.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
+  if (r.error) { ME = null; return 'admin'; }
+  ME = r.data; return (r.data && r.data.role) || 'pending';
+}
+async function start() {
+  $('auth').classList.add('hide'); $('app').classList.remove('hide');
+  ROLE = await loadRole();
+  const who = ME && (ME.full_name || ME.company) || (user && user.email) || '';
+  $('whoami').textContent = who; $('whoami').classList.toggle('hide', ROLE === 'admin' || !who);
+  if (ROLE === 'admin') { $('navTeam').classList.toggle('hide', !ME); await loadAll(); showView('orders'); if (ME) teamBadge(); return; }
+  document.querySelector('.top nav').classList.add('hide');
+  ['viewOrders', 'viewClients', 'viewTeam'].forEach(i => $(i).classList.add('hide'));
+  $('viewPortal').classList.remove('hide');
+  if (ROLE === 'manufacturer') { $('topSub').textContent = 'Fulfillment'; return mfrLoad(); }
+  if (ROLE === 'client') { $('topSub').textContent = 'My orders'; return cliLoad(); }
+  $('topSub').textContent = '';
+  $('viewPortal').innerHTML = `<div class="card" style="max-width:520px;margin:60px auto;text-align:center;padding:34px">
+    <h2 style="margin-bottom:8px">${ROLE === 'warehouse' ? 'Warehouse access is coming soon' : 'Waiting for approval'}</h2>
+    <p class="muted" style="font-size:.9rem;line-height:1.5">${ROLE === 'warehouse' ? 'Your account is set up as warehouse staff. Your screens are not available yet.' : 'Your account is created. Nexnova will approve it shortly, then you can see your orders here.'}<br>Signed in as ${esc(user.email)}.</p>
+    <button class="btn pri" style="margin-top:14px" onclick="start()">Check again</button></div>`;
+}
+
+async function loadAll() {
+  const c = await sb.from('clients').select('*').order('name');
+  if (c.error) {
+    $('setupMsg').classList.remove('hide');
+    $('setupMsg').innerHTML = '<b>Orders are not set up yet.</b> Run <b>nexnova_orders.sql</b> in the Nexnova Supabase SQL editor, then reload this page. <div class="muted" style="margin-top:6px">(' + esc(c.error.message) + ')</div>';
+    clients = []; orders = []; return;
+  }
+  $('setupMsg').classList.add('hide');
+  clients = c.data || [];
+  await loadOrders();
+  loadCatalog();
+}
+async function loadOrders() {
+  const o = await sb.from('orders').select('*, order_items(*), shipments(*)').order('created_at', { ascending: false });
+  if (o.error) { fail(o.error, 'Could not load orders'); return; }
+  orders = o.data || [];
+}
+async function loadCatalog() {
+  try {
+    const { data } = await sb.from('catalog_products').select('name,kind,cost,box,dose').eq('active', true).order('name');
+    catalog = data || [];
+  } catch (e) { catalog = []; }
+}
+const clientName = id => (clients.find(c => c.id === id) || {}).name || '(deleted client)';
+
+function showView(v) {
+  view = v;
+  $('navOrders').classList.toggle('on', v === 'orders'); $('navClients').classList.toggle('on', v === 'clients'); $('navTeam').classList.toggle('on', v === 'team');
+  $('viewOrders').classList.toggle('hide', v !== 'orders'); $('viewClients').classList.toggle('hide', v !== 'clients'); $('viewTeam').classList.toggle('hide', v !== 'team');
+  if (v === 'orders') renderOrders(); else if (v === 'team') teamLoad(); else renderClients();
+}
+
+// ── money ───────────────────────────────────────────────────────────────────
+function oTotals(o) {
+  let rev = 0, cost = 0, units = 0;
+  (o.order_items || []).forEach(i => { const u = num(i.packs) * num(i.pack_size); units += u; rev += u * num(i.unit_price); cost += u * num(i.unit_cost); });
+  rev += num(o.shipping_charge); cost += num(o.shipping_cost);
+  return { rev, cost, profit: rev - cost, units, margin: rev > 0 ? (rev - cost) / rev * 100 : 0 };
+}
+const isOpen = o => o.status !== 'delivered' && o.status !== 'cancelled';
+const trackLink = s => { const f = CARRIERS[s.carrier]; return s.tracking_no ? (f ? `<a href="${esc(f(encodeURIComponent(s.tracking_no)))}" target="_blank" rel="noopener">${esc(s.tracking_no)}</a>` : esc(s.tracking_no)) : ''; };
+// Status and shipping updates without dollar amounts are visible to partners and clients; everything else stays internal unless chosen.
+async function logEvent(orderId, kind, body, aud) {
+  aud = aud || ((kind === 'status' || kind === 'shipment') && !/\$/.test(body) ? 'all' : 'internal');
+  const { error } = await sb.from('order_events').insert({ order_id: orderId, kind, body, by_email: user ? user.email : null, audience: aud });
+  if (error) console.error(error);
+}
+async function touch(orderId) { await sb.from('orders').update({ updated_at: new Date().toISOString() }).eq('id', orderId); }
+
+// ── ORDERS LIST ─────────────────────────────────────────────────────────────
+function renderOrders() {
+  const open = orders.filter(isOpen);
+  const unpaid = orders.filter(o => o.status !== 'cancelled' && o.payment_status !== 'paid');
+  const owed = unpaid.reduce((s, o) => s + oTotals(o).rev, 0);
+  const transit = orders.filter(o => o.status === 'shipped').length;
+  const mStart = new Date(); mStart.setDate(1); mStart.setHours(0,0,0,0);
+  const mo = orders.filter(o => o.status !== 'cancelled' && new Date(o.created_at) >= mStart);
+  const moRev = mo.reduce((s, o) => s + oTotals(o).rev, 0), moProfit = mo.reduce((s, o) => s + oTotals(o).profit, 0);
+
+  const counts = { open: open.length, all: orders.length };
+  STATUSES.concat([['cancelled','Cancelled']]).forEach(([k]) => counts[k] = orders.filter(o => o.status === k).length);
+  const chips = [['open','Open'], ...STATUSES.map(([k,l]) => [k,l]), ['cancelled','Cancelled'], ['all','All']]
+    .map(([k,l]) => `<button class="chip ${filter === k ? 'on' : ''}" onclick="setFilter('${k}')">${l} (${counts[k] || 0})</button>`).join('');
+
+  const q = search.trim().toLowerCase();
+  let list = orders.filter(o => filter === 'all' ? true : filter === 'open' ? isOpen(o) : o.status === filter);
+  if (q) list = list.filter(o => (o.order_no + ' ' + (o.po_number || '') + ' ' + clientName(o.client_id) + ' ' + (o.shipments || []).map(s => s.tracking_no).join(' ')).toLowerCase().includes(q));
+
+  const rows = list.map(o => {
+    const t = oTotals(o), sh = (o.shipments || []).filter(s => s.tracking_no);
+    const age = Math.max(0, Math.floor((Date.now() - new Date(o.created_at)) / 86400000));
+    return `<tr class="click" onclick="openOrder(${o.id})">
+      <td><b>${esc(o.order_no)}</b><div class="muted">${esc(fdate(o.created_at))}${isOpen(o) ? ' · ' + age + 'd old' : ''}</div></td>
+      <td>${esc(clientName(o.client_id))}<div class="muted">${o.po_number ? 'PO ' + esc(o.po_number) : ''}</div></td>
+      <td class="n">${t.units.toLocaleString()}</td>
+      <td class="n">${money(t.rev)}</td>
+      <td class="n ${t.profit >= 0 ? 'pos' : 'neg'}">${money(t.profit)}<div class="muted">${t.margin.toFixed(0)}%</div></td>
+      <td><span class="tag st-${o.status}">${STATUS_LABEL[o.status]}</span></td>
+      <td><span class="tag pay-${o.payment_status}">${PAY_LABEL[o.payment_status]}</span></td>
+      <td onclick="event.stopPropagation()">${sh.map(s => esc(s.carrier || '') + ' ' + trackLink(s)).join('<br>')}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="8" class="muted" style="padding:26px;text-align:center">${orders.length ? 'No orders match.' : 'No orders yet. Click “+ New order”.'}</td></tr>`;
+
+  $('viewOrders').innerHTML = `
+    <div class="stats">
+      <div class="stat"><span>Open orders</span><b>${open.length}</b></div>
+      <div class="stat"><span>Awaiting payment</span><b>${money(owed)}</b></div>
+      <div class="stat"><span>In transit</span><b>${transit}</b></div>
+      <div class="stat"><span>This month</span><b>${money(moRev)}</b><span style="text-transform:none">${money(moProfit)} profit</span></div>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <input id="oSearch" placeholder="Search order #, client, PO or tracking" value="${esc(search)}" oninput="search=this.value;renderOrdersTable()" style="width:340px;max-width:100%">
+      <div class="sp"></div>
+      <button class="btn" onclick="exportOrders()">Export CSV</button>
+      <button class="btn pri" onclick="newOrderModal()">+ New order</button>
+    </div>
+    <div class="chips">${chips}</div>
+    <div class="card" style="padding:6px 10px;overflow-x:auto"><table><thead><tr><th>Order</th><th>Client</th><th class="n">Vials</th><th class="n">Total</th><th class="n">Profit</th><th>Status</th><th>Payment</th><th>Tracking</th></tr></thead><tbody id="oRows">${rows}</tbody></table></div>`;
+}
+function renderOrdersTable() { const s = search, f = document.activeElement && document.activeElement.id; renderOrders(); if (f === 'oSearch') { const el = $('oSearch'); el.focus(); el.setSelectionRange(s.length, s.length); } }
+function setFilter(f) { filter = f; renderOrders(); }
+
+function exportOrders() {
+  const lines = [['Order','Date','Client','PO','Status','Payment','Units','Revenue','Cost','Profit','Tracking']];
+  orders.forEach(o => { const t = oTotals(o); lines.push([o.order_no, o.created_at.slice(0,10), clientName(o.client_id), o.po_number || '', o.status, o.payment_status, t.units, t.rev.toFixed(2), t.cost.toFixed(2), t.profit.toFixed(2), (o.shipments || []).map(s => (s.carrier || '') + ' ' + (s.tracking_no || '')).join(' | ')]); });
+  const csv = lines.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = 'nexnova_orders_' + new Date().toISOString().slice(0,10) + '.csv'; a.click();
+}
+
+// ── NEW ORDER ───────────────────────────────────────────────────────────────
+function closeOverlay() {
+  flushLogs();
+  $('overlay').innerHTML = ''; openOrderId = null;
+  if (view === 'orders') renderOrders();
+}
+
+// ── NEW ORDER SHEET: fill in kits for every product, then submit once ───────
+let SHEET = null;
+async function newOrderModal(clientId) {
+  if (!clients.length) { toast('Add a client first (Clients & Prices tab).', true); showView('clients'); return; }
+  const cid = clientId || (clients.find(c => c.active) || clients[0]).id;
+  SHEET = { clientId: cid, rows: [], perKit: 10, busy: false };
+  $('overlay').innerHTML = `<div class="shade center" onclick="if(event.target===this)closeOverlay()"><div class="modal sheet">
+    <div class="row"><h2>New order</h2><div class="sp"></div><button class="btn" onclick="closeOverlay()">Cancel</button></div>
+    <div class="row sheet-head">
+      <div class="f"><label>Client</label><select id="shClient" onchange="sheetClient(+this.value)">${clients.filter(c => c.active || c.id === cid).map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="f"><label>Ships</label><select id="shRoute" style="width:190px"><option value="direct">Direct to client</option><option value="warehouse">To our warehouse</option></select></div>
+      <div class="f"><label>Client PO #</label><input id="shPo" placeholder="optional" style="width:150px"></div>
+      <div class="f"><label>Vials per kit</label><input id="shKit" type="number" min="1" value="10" style="width:90px" oninput="SHEET.perKit=num(this.value)||1;sheetTotals()"></div>
+      <div class="f" style="flex:1;min-width:180px"><label>Find a product</label><input id="shFind" placeholder="Type to filter" oninput="sheetFilter()"></div>
+    </div>
+    <div class="sheet-tot" id="shTot"></div>
+    <div class="sheet-scroll"><table><thead><tr><th>Product</th><th class="n">Price</th><th class="n">Our cost</th><th class="n">Kits</th><th class="n">Vials</th><th class="n">Total</th><th class="n">Profit</th></tr></thead><tbody id="shRows"></tbody></table></div>
+    <div class="row" style="margin-top:10px;background:var(--lgray);padding:8px;border-radius:8px">
+      <input id="shAddProd" list="catList3" placeholder="Add a product that is not on their price list" style="flex:1;min-width:200px"><datalist id="catList3">${catalog.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
+      <input id="shAddPrice" type="number" step="0.01" min="0" placeholder="Price" style="width:90px"><button class="btn" onclick="sheetAddRow()">Add line</button></div>
+    <div class="row" style="margin-top:14px"><div class="muted" id="shNote"></div><div class="sp"></div>
+      <button class="btn pri" id="shSubmit" onclick="sheetSubmit()">Submit order</button></div>
+  </div></div>`;
+  await sheetClient(cid);
+}
+async function sheetClient(cid) {
+  SHEET.clientId = cid;
+  let { data } = await sb.from('client_prices').select('product,unit_price').eq('client_id', cid).order('product');
+  if (data) data = data.slice().sort((a, b) => String(a.product).localeCompare(String(b.product), undefined, { numeric: true, sensitivity: 'base' }));
+  const c = clients.find(x => x.id === cid) || {};
+  SHEET.rows = (data || []).map(p => sheetRow(p.product, num(p.unit_price)));
+  $('shNote').textContent = SHEET.rows.length ? 'Prices come from ' + c.name + "'s price list. Only lines with kits are added to the order." : (c.name || 'This client') + ' has no price list yet. Add products below, or save a quote for them in the quote builder.';
+  sheetRender();
+}
+function sheetRow(name, price) {
+  const p = catalog.find(x => x.name.toLowerCase() === name.toLowerCase());
+  return { product: p ? p.name : name, strip: !!(p && p.kind === 'strip'), price, cost: p ? num(p.cost) : 0, kits: 0 };
+}
+function sheetUnits(r) { return r.kits * (r.strip ? 1 : SHEET.perKit); }
+function sheetRender() {
+  $('shRows').innerHTML = SHEET.rows.map((r, i) => `<tr data-k="${esc(r.product.toLowerCase())}">
+    <td>${esc(r.product)}${r.cost ? '' : ' <span class="muted">(no cost on file)</span>'}</td>
+    <td class="n"><input type="number" step="0.01" min="0" value="${r.price}" oninput="sheetSet(${i},'price',this.value)"></td>
+    <td class="n muted">${r.cost ? money(r.cost) : '—'}</td>
+    <td class="n"><input class="kits" type="number" min="0" step="1" value="${r.kits || ''}" placeholder="0" oninput="sheetSet(${i},'kits',this.value)" onkeydown="sheetKey(event,this)"></td>
+    <td class="n" id="shU${i}"></td><td class="n" id="shT${i}"></td><td class="n" id="shP${i}"></td></tr>`).join('') || '<tr><td colspan="7" class="muted" style="padding:20px;text-align:center">No products yet.</td></tr>';
+  SHEET.rows.forEach((r, i) => sheetRowCells(i));
+  sheetTotals(); sheetFilter();
+}
+function sheetRowCells(i) {
+  const r = SHEET.rows[i], u = sheetUnits(r), tot = u * r.price, pr = u * (r.price - r.cost);
+  const set = (id, t, cls) => { const e = $(id); if (e) { e.textContent = t; if (cls !== undefined) e.className = 'n ' + cls; } };
+  set('shU' + i, u ? u.toLocaleString() : ''); set('shT' + i, u ? money(tot) : ''); set('shP' + i, u ? money(pr) : '', u ? (pr >= 0 ? 'pos' : 'neg') : '');
+}
+function sheetSet(i, f, v) { SHEET.rows[i][f] = num(v); sheetRowCells(i); sheetTotals(); }
+function sheetTotals() {
+  let units = 0, rev = 0, cost = 0, lines = 0;
+  SHEET.rows.forEach((r, i) => { const u = sheetUnits(r); if (u > 0) lines++; units += u; rev += u * r.price; cost += u * r.cost; });
+  SHEET.rows.forEach((r, i) => sheetRowCells(i));
+  const pr = rev - cost;
+  $('shTot').innerHTML = `<div><span>Lines</span><b>${lines}</b></div><div><span>Vials</span><b>${units.toLocaleString()}</b></div><div><span>Total</span><b>${money(rev)}</b></div><div><span>Our cost</span><b>${money(cost)}</b></div><div><span>Profit</span><b class="${pr >= 0 ? 'pos' : 'neg'}">${money(pr)} · ${rev > 0 ? (pr / rev * 100).toFixed(1) : '0'}%</b></div>`;
+}
+function sheetFilter() {
+  const q = ($('shFind') ? $('shFind').value : '').trim().toLowerCase();
+  document.querySelectorAll('#shRows tr[data-k]').forEach(tr => { tr.style.display = !q || tr.dataset.k.includes(q) ? '' : 'none'; });
+}
+function sheetKey(e, el) {   // Enter jumps to the next visible kits box
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const all = [...document.querySelectorAll('#shRows tr:not([style*="display: none"]) input.kits')], n = all[all.indexOf(el) + 1];
+  if (n) { n.focus(); n.select(); }
+}
+function sheetAddRow() {
+  const name = $('shAddProd').value.trim(); if (!name) return toast('Pick a product first.', true);
+  if (SHEET.rows.some(r => r.product.toLowerCase() === name.toLowerCase())) return toast('That product is already in the list.', true);
+  const row = sheetRow(name, num($('shAddPrice').value));
+  SHEET.rows.push(row); $('shAddProd').value = ''; $('shAddPrice').value = '';
+  sheetRender();
+  const k = document.querySelectorAll('#shRows input.kits'); if (k.length) k[k.length - 1].focus();
+}
+async function sheetSubmit() {
+  if (SHEET.busy) return;
+  const lines = SHEET.rows.filter(r => sheetUnits(r) > 0);
+  if (!lines.length) return toast('Enter kits on at least one product.', true);
+  const noPrice = lines.filter(r => !(r.price > 0));
+  if (noPrice.length) return toast('No price on: ' + noPrice.map(r => r.product).join(', '), true);
+  const low = lines.filter(r => r.cost > 0 && r.price <= r.cost);
+  if (low.length) return toast('Priced at or below our cost: ' + low.map(r => r.product + ' ($' + r.price + ' vs cost $' + r.cost + ')').join(', ') + '. Fix before submitting.', true);
+  SHEET.busy = true; $('shSubmit').textContent = 'Submitting…'; $('shSubmit').disabled = true;
+  try {
+    const ins = await sb.from('orders').insert({ client_id: SHEET.clientId, po_number: $('shPo').value.trim() || null, route: $('shRoute').value }).select().single();
+    if (ins.error) throw ins.error;
+    const o = ins.data;
+    const items = lines.map(r => ({ order_id: o.id, product: r.product, unit: r.strip ? 'box' : 'vial', pack_size: r.strip ? 1 : SHEET.perKit, packs: r.kits, unit_price: r.price, unit_cost: r.cost }));
+    const it = await sb.from('order_items').insert(items);
+    if (it.error) { await sb.from('orders').delete().eq('id', o.id); throw it.error; }
+    const units = lines.reduce((s, r) => s + sheetUnits(r), 0), rev = lines.reduce((s, r) => s + sheetUnits(r) * r.price, 0);
+    await logEvent(o.id, 'status', 'Order received', 'all');
+    await logEvent(o.id, 'status', 'Order submitted: ' + lines.length + ' lines, ' + units.toLocaleString() + ' vials, ' + money(rev));
+    await loadOrders(); SHEET = null; renderOrders(); openOrder(o.id);
+    toast('Submitted ' + o.order_no);
+  } catch (e) { SHEET.busy = false; $('shSubmit').textContent = 'Submit order'; $('shSubmit').disabled = false; fail(e, 'Could not submit the order'); }
+}
+
+// ── ORDER DETAIL ────────────────────────────────────────────────────────────
+async function openOrder(id) {
+  openOrderId = id;
+  const o = orders.find(x => x.id === id); if (!o) return;
+  const ev = await sb.from('order_events').select('*').eq('order_id', id).order('at', { ascending: false });
+  const events = ev.data || [];
+  const cl = clients.find(c => c.id === o.client_id) || {};
+  const t = oTotals(o);
+  const idx = STATUSES.findIndex(s => s[0] === o.status);
+  const steps = STATUSES.map(([k, l], i) => `<button class="step ${o.status === 'cancelled' ? '' : i < idx ? 'done' : i === idx ? 'cur' : ''}" onclick="setStatus(${id},'${k}')">${l}</button>`).join('');
+
+  const items = (o.order_items || []).slice().sort((a, b) => a.id - b.id).map(i => {
+    const u = num(i.packs) * num(i.pack_size), lp = u * (num(i.unit_price) - num(i.unit_cost));
+    return `<tr><td>${esc(i.product)}</td>
+      <td class="n"><input type="number" min="0" step="1" value="${i.packs}" onchange="itemSet(${i.id},'packs',this.value)"></td>
+      <td class="n"><input type="number" min="1" step="1" value="${i.pack_size}" onchange="itemSet(${i.id},'pack_size',this.value)" style="width:60px"></td>
+      <td class="n" id="dV${i.id}">${u.toLocaleString()}</td>
+      <td class="n"><input type="number" min="0" step="0.01" value="${i.unit_price}" onchange="itemSet(${i.id},'unit_price',this.value)"></td>
+      <td class="n"><input type="number" min="0" step="0.0001" value="${i.unit_cost}" onchange="itemSet(${i.id},'unit_cost',this.value)"></td>
+      <td class="n ${lp >= 0 ? 'pos' : 'neg'}" id="dP${i.id}">${money(lp)}</td>
+      <td class="n"><button class="btn sm del" onclick="itemDel(${i.id})">×</button></td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="muted" style="padding:16px;text-align:center">No items yet. Add a product below.</td></tr>';
+
+  const ships = (o.shipments || []).slice().sort((a, b) => a.id - b.id).map(s => `<tr>
+      <td>${esc(s.carrier || '')}</td><td>${trackLink(s) || '<span class="muted">no number</span>'}</td>
+      <td>${s.shipped_at ? esc(fdate(s.shipped_at + 'T12:00:00')) : ''}</td>
+      <td>${s.delivered_at ? '<span class="tag st-delivered">Delivered ' + esc(fdate(s.delivered_at + 'T12:00:00')) + '</span>' : `<button class="btn sm" onclick="shipDelivered(${s.id})">Mark delivered</button>`}</td>
+      <td>${esc(s.note || '')}</td><td class="n"><button class="btn sm del" onclick="shipDel(${s.id})">×</button></td></tr>`).join('');
+
+  $('overlay').innerHTML = `<div class="shade" onclick="if(event.target===this)closeOverlay()"><div class="drawer">
+    <div class="row"><div><h2>${esc(o.order_no)}</h2><div class="muted">${esc(cl.name || '')} · created ${esc(fdate(o.created_at))}</div></div><div class="sp"></div>
+      <button class="btn" onclick="closeOverlay()">Close</button></div>
+
+    <div class="sec"><h3>Status</h3><div class="steps">${steps}</div>
+      <div class="row" style="margin-top:10px"><span class="muted">Payment</span>
+        <select onchange="setPay(${id},this.value)">${Object.entries(PAY_LABEL).map(([k, l]) => `<option value="${k}" ${o.payment_status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="sp"></div>
+        ${o.status === 'cancelled' ? `<button class="btn sm" onclick="setStatus(${id},'new')">Reopen</button>` : `<button class="btn sm del" onclick="setStatus(${id},'cancelled')">Cancel order</button>`}
+        <button class="btn sm del" onclick="orderDel(${id})">Delete</button></div></div>
+
+    <div class="sec"><h3>Details</h3><div class="grid2">
+      <div><label>Client PO number</label><input value="${esc(o.po_number || '')}" onchange="orderSet(${id},'po_number',this.value.trim()||null)"></div>
+      <div><label>Ships</label><select onchange="orderSet(${id},'route',this.value)"><option value="direct" ${o.route !== 'warehouse' ? 'selected' : ''}>Direct from manufacturer to client</option><option value="warehouse" ${o.route === 'warehouse' ? 'selected' : ''}>To our warehouse first</option></select>
+        <div class="muted" style="padding-top:6px">${o.route === 'warehouse' ? 'Manufacturer sees: our warehouse address (set in Team &amp; Access)' : 'Manufacturer sees: ' + (esc([cl.contact_name, cl.ship_addr1, cl.ship_addr2].filter(Boolean).join(' · ')) || 'No address on the client yet')}</div></div>
+      <div><label>Shipping we charge the client ($)</label><input type="number" step="0.01" min="0" value="${o.shipping_charge}" onchange="orderSet(${id},'shipping_charge',num(this.value))"></div>
+      <div><label>Shipping it costs us ($)</label><input type="number" step="0.01" min="0" value="${o.shipping_cost}" onchange="orderSet(${id},'shipping_cost',num(this.value))"></div>
+    </div></div>
+
+    <div class="sec"><h3>Items</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Product</th><th class="n">Kits</th><th class="n">Per kit</th><th class="n">Vials</th><th class="n">Price</th><th class="n">Our cost</th><th class="n">Profit</th><th></th></tr></thead><tbody>${items}</tbody></table></div>
+      <div class="row" style="margin-top:12px;background:var(--lgray);padding:10px;border-radius:8px">
+        <input id="aiProd" list="catList" placeholder="Add product" style="flex:1;min-width:200px" onchange="aiPick()">
+        <datalist id="catList">${catalog.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
+        <input id="aiPacks" type="number" min="1" value="1" style="width:70px" title="Kits">
+        <input id="aiPack" type="number" min="1" value="10" style="width:70px" title="Vials per kit">
+        <input id="aiPrice" type="number" step="0.01" min="0" placeholder="Price" style="width:90px">
+        <input id="aiCost" type="number" step="0.0001" min="0" placeholder="Cost" style="width:90px">
+        <button class="btn pri" onclick="aiAdd()">Add</button></div>
+      <div class="muted" style="margin-top:6px">Prices come from ${esc(cl.name || 'the client')}'s price list in the quote builder. Changing a price here only changes this order.</div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end;gap:28px">
+        <div class="muted">Revenue<br><b id="dRev" style="font-size:1.05rem;color:#1A1A1A">${money(t.rev)}</b></div>
+        <div class="muted">Our cost<br><b id="dCost" style="font-size:1.05rem;color:#1A1A1A">${money(t.cost)}</b></div>
+        <div class="muted">Profit<br><b id="dProfit" class="${t.profit >= 0 ? 'pos' : 'neg'}" style="font-size:1.05rem">${money(t.profit)} · ${t.margin.toFixed(1)}%</b></div></div>
+    </div>
+
+    <div class="sec"><h3>Shipping &amp; tracking</h3>
+      ${ships ? `<table><thead><tr><th>Carrier</th><th>Tracking</th><th>Shipped</th><th>Delivery</th><th>Note</th><th></th></tr></thead><tbody>${ships}</tbody></table>` : '<div class="muted">Nothing shipped yet.</div>'}
+      <div class="row" style="margin-top:10px">
+        <select id="shCar">${Object.keys(CARRIERS).concat(['Other']).map(c => `<option>${c}</option>`).join('')}</select>
+        <input id="shNo" placeholder="Tracking number" style="flex:1;min-width:180px">
+        <input id="shNote" placeholder="Note (e.g. 3 of 5 items)" style="width:200px">
+        <button class="btn pri" onclick="shipAdd(${id})">Add shipment</button></div>
+      <div class="muted" style="margin-top:4px">Adding a shipment moves the order to Shipped.</div></div>
+
+    <div class="sec"><h3>Notes &amp; activity</h3>
+      <div class="row"><input id="evNote" placeholder="Add a note (client asked for…, payment received…)" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')noteAdd(${id})">
+        <select id="evAud" title="Who can see this note"><option value="internal">Internal only</option><option value="partner">Share with manufacturer</option><option value="client">Share with client</option></select><button class="btn" onclick="noteAdd(${id})">Add note</button></div>
+      <div style="margin-top:8px">${events.map(e => `<div class="evt"><time>${esc(fdt(e.at))}</time><div>${esc(e.body)}${AUD_LABEL[e.audience] ? ` <span class="tag aud-${e.audience}">${AUD_LABEL[e.audience]}</span>` : ''}${e.by_email ? ` <span class="muted">· ${esc(e.by_email.split('@')[0])}</span>` : ''}</div></div>`).join('') || '<div class="muted">No activity yet.</div>'}</div></div>
+  </div></div>`;
+}
+async function refreshOrder(id) { await loadOrders(); renderOrders(); openOrder(id); }
+
+async function setStatus(id, status) {
+  const o = orders.find(x => x.id === id); if (!o || o.status === status) return;
+  const r = await sb.from('orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+  if (r.error) return fail(r.error);
+  await logEvent(id, 'status', 'Status: ' + STATUS_LABEL[o.status] + ' → ' + STATUS_LABEL[status]);
+  refreshOrder(id);
+}
+async function setPay(id, v) {
+  const r = await sb.from('orders').update({ payment_status: v, updated_at: new Date().toISOString() }).eq('id', id);
+  if (r.error) return fail(r.error);
+  await logEvent(id, 'payment', 'Payment: ' + PAY_LABEL[v]); refreshOrder(id);
+}
+async function orderSet(id, f, v) {
+  const r = await sb.from('orders').update({ [f]: v, updated_at: new Date().toISOString() }).eq('id', id);
+  if (r.error) return fail(r.error); refreshOrder(id);
+}
+async function orderDel(id) {
+  const o = orders.find(x => x.id === id);
+  if (!confirm('Delete ' + o.order_no + ' and everything on it? This cannot be undone. (Use Cancel order to keep a record.)')) return;
+  const r = await sb.from('orders').delete().eq('id', id);
+  if (r.error) return fail(r.error);
+  closeOverlay(); await loadOrders(); renderOrders(); toast('Deleted');
+}
+
+// items
+function aiPick() {
+  const name = $('aiProd').value.trim(), p = catalog.find(c => c.name.toLowerCase() === name.toLowerCase());
+  const o = orders.find(x => x.id === openOrderId);
+  if (p) { $('aiCost').value = p.cost; $('aiPack').value = p.kind === 'strip' ? 1 : 10; }
+  const cp = o && prices.find(x => x.client_id === o.client_id && x.product.toLowerCase() === name.toLowerCase());
+  if (cp) $('aiPrice').value = cp.unit_price;
+  else if (o) sb.from('client_prices').select('unit_price').eq('client_id', o.client_id).ilike('product', name).maybeSingle().then(r => { if (r.data && !$('aiPrice').value) $('aiPrice').value = r.data.unit_price; });
+}
+async function aiAdd() {
+  const id = openOrderId, o = orders.find(x => x.id === id);
+  const name = $('aiProd').value.trim(); if (!name) return toast('Pick a product first.', true);
+  const p = catalog.find(c => c.name.toLowerCase() === name.toLowerCase());
+  const row = { order_id: id, product: p ? p.name : name, unit: p && p.kind === 'strip' ? 'box' : 'vial', pack_size: num($('aiPack').value) || 1, packs: num($('aiPacks').value) || 1, unit_price: num($('aiPrice').value), unit_cost: num($('aiCost').value) };
+  const r = await sb.from('order_items').insert(row); if (r.error) return fail(r.error);
+  await logEvent(id, 'item', 'Added ' + row.packs + ' × ' + row.product + ' (' + row.pack_size + ' per kit) at ' + money(row.unit_price));
+  await touch(id); refreshOrder(id);
+}
+const PEND = {};
+function queueLog(orderId, text) {
+  const p = PEND[orderId] = PEND[orderId] || { list: [], t: null };
+  p.list.push(text); clearTimeout(p.t); p.t = setTimeout(() => flushLogs(orderId), 5000);
+}
+async function flushLogs(only) {
+  for (const k of Object.keys(PEND)) {
+    if (only && +k !== +only) continue;
+    const p = PEND[k]; clearTimeout(p.t); delete PEND[k];
+    if (p.list.length) await logEvent(+k, 'item', 'Edited items: ' + p.list.join('; '));
+  }
+}
+function detailRefresh(o, it) {
+  const u = num(it.packs) * num(it.pack_size), lp = u * (num(it.unit_price) - num(it.unit_cost)), t = oTotals(o);
+  const set = (id, txt, cls) => { const e = $(id); if (e) { e.textContent = txt; if (cls) e.className = cls; } };
+  set('dV' + it.id, u.toLocaleString()); set('dP' + it.id, money(lp), 'n ' + (lp >= 0 ? 'pos' : 'neg'));
+  set('dRev', money(t.rev)); set('dCost', money(t.cost)); set('dProfit', money(t.profit) + ' · ' + t.margin.toFixed(1) + '%', t.profit >= 0 ? 'pos' : 'neg');
+}
+async function itemSet(itemId, f, v) {
+  const o = orders.find(x => x.id === openOrderId); if (!o) return;
+  const it = (o.order_items || []).find(i => i.id === itemId); if (!it) return;
+  const old = it[f]; it[f] = num(v); detailRefresh(o, it);          // update the screen right away
+  if (f === 'unit_price' && num(it.unit_cost) > 0 && num(v) <= num(it.unit_cost)) toast('Warning: ' + it.product + ' is now priced at or below our cost.', true);
+  const r = await sb.from('order_items').update({ [f]: num(v) }).eq('id', itemId);
+  if (r.error) { it[f] = old; detailRefresh(o, it); return fail(r.error); }
+  queueLog(o.id, it.product + ' ' + ({ packs:'kits', pack_size:'vials per kit', unit_price:'price', unit_cost:'cost' })[f] + ' ' + old + ' → ' + num(v));
+}
+async function itemDel(itemId) {
+  const id = openOrderId, o = orders.find(x => x.id === id), it = (o.order_items || []).find(i => i.id === itemId);
+  const r = await sb.from('order_items').delete().eq('id', itemId); if (r.error) return fail(r.error);
+  await logEvent(id, 'item', 'Removed ' + it.product); await touch(id); refreshOrder(id);
+}
+
+// shipments & notes
+async function shipAdd(id) {
+  const no = $('shNo').value.trim(), car = $('shCar').value;
+  const r = await sb.from('shipments').insert({ order_id: id, carrier: car, tracking_no: no || null, note: $('shNote').value.trim() || null, shipped_at: new Date().toISOString().slice(0, 10) });
+  if (r.error) return fail(r.error);
+  await logEvent(id, 'shipment', 'Shipped via ' + car + (no ? ' · ' + no : ''));
+  const o = orders.find(x => x.id === id);
+  if (o.status !== 'delivered' && o.status !== 'shipped') { await sb.from('orders').update({ status: 'shipped', updated_at: new Date().toISOString() }).eq('id', id); await logEvent(id, 'status', 'Status: ' + STATUS_LABEL[o.status] + ' → Shipped'); }
+  refreshOrder(id);
+}
+async function shipDelivered(sid) {
+  const id = openOrderId;
+  const r = await sb.from('shipments').update({ delivered_at: new Date().toISOString().slice(0, 10) }).eq('id', sid); if (r.error) return fail(r.error);
+  await logEvent(id, 'shipment', 'Shipment marked delivered');
+  const o = orders.find(x => x.id === id);
+  const all = (o.shipments || []).every(s => s.id === sid || s.delivered_at);
+  if (all && o.status !== 'delivered') { await sb.from('orders').update({ status: 'delivered', updated_at: new Date().toISOString() }).eq('id', id); await logEvent(id, 'status', 'Status: ' + STATUS_LABEL[o.status] + ' → Delivered (all shipments delivered)'); }
+  refreshOrder(id);
+}
+async function shipDel(sid) { if (!confirm('Remove this shipment?')) return; const r = await sb.from('shipments').delete().eq('id', sid); if (r.error) return fail(r.error); refreshOrder(openOrderId); }
+async function noteAdd(id) { const t = $('evNote').value.trim(); if (!t) return; await logEvent(id, 'note', t, $('evAud') ? $('evAud').value : 'internal'); await touch(id); openOrder(id); }
+const AUD_LABEL = { internal: '', partner: 'Visible to manufacturer', client: 'Visible to client', all: 'Visible to all' };
+
+// ── CLIENTS & PRICES ────────────────────────────────────────────────────────
+function renderClients() {
+  const list = clients.map(c => `<button class="${curClient === c.id ? 'on' : ''}" onclick="pickClient(${c.id})"><b>${esc(c.name)}</b><span class="muted">${esc(c.type)}${c.active ? '' : ' · inactive'} · ${orders.filter(o => o.client_id === c.id).length} orders</span></button>`).join('')
+    || '<div class="muted" style="padding:16px">No clients yet.</div>';
+  $('viewClients').innerHTML = `<div class="split">
+    <div><div class="row" style="margin-bottom:10px"><button class="btn pri" onclick="clientNew()">+ New client</button><button class="btn sm" onclick="clientImport()" title="Pull in the clients and quote names already in the quote builder, like HALO">Import from quotes</button></div>
+      <div class="card clist" style="padding:0;overflow:hidden">${list}</div></div>
+    <div id="clientDetail"></div></div>`;
+  if (curClient && clients.find(c => c.id === curClient)) pickClient(curClient, true);
+  else $('clientDetail').innerHTML = '<div class="card muted">Pick a client, or add a new one. Each client keeps their own price list, quotes and orders.</div>';
+}
+async function pickClient(id, keep) {
+  curClient = id; if (!keep) renderClientsList();
+  const c = clients.find(x => x.id === id); if (!c) return;
+  const pr = await sb.from('client_prices').select('*').eq('client_id', id).order('product');
+  if (pr.data) pr.data.sort((a, b) => String(a.product).localeCompare(String(b.product), undefined, { numeric: true, sensitivity: 'base' }));
+  prices = pr.data || [];
+  const co = orders.filter(o => o.client_id === id && o.status !== 'cancelled');
+  const rev = co.reduce((s, o) => s + oTotals(o).rev, 0), profit = co.reduce((s, o) => s + oTotals(o).profit, 0);
+  const rows = prices.map(p => {
+    const cat = catalog.find(x => x.name.toLowerCase() === p.product.toLowerCase()), cost = cat ? num(cat.cost) : 0, m = cost > 0 && p.unit_price > 0 ? (p.unit_price - cost) / p.unit_price * 100 : null;
+    return `<tr><td>${esc(p.product)}</td><td class="n">${money(num(p.unit_price))}</td>
+      <td class="n muted">${cost ? money(cost) : '—'}</td><td class="n ${m !== null && m < 30 ? 'neg' : ''}">${m !== null ? m.toFixed(0) + '%' : '—'}</td>
+      <td class="n muted">${esc(fdate(p.updated_at))}</td><td class="n"></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted" style="padding:16px;text-align:center">No prices yet. Save a quote for this client in the quote builder and they appear here.</td></tr>';
+  const myOrders = orders.filter(o => o.client_id === id).map(o => `<tr class="click" onclick="openOrder(${o.id})"><td><b>${esc(o.order_no)}</b></td><td>${esc(fdate(o.created_at))}</td><td class="n">${money(oTotals(o).rev)}</td><td><span class="tag st-${o.status}">${STATUS_LABEL[o.status]}</span></td><td><span class="tag pay-${o.payment_status}">${PAY_LABEL[o.payment_status]}</span></td></tr>`).join('');
+  $('clientDetail').innerHTML = `<div class="card">
+    <div class="row"><h2>${esc(c.name)}</h2><div class="sp"></div><button class="btn pri" onclick="newOrderModal(${c.id})">+ New order</button></div>
+    <div class="muted" style="margin:6px 0 14px">${co.length} orders · ${money(rev)} sold · <span class="pos">${money(profit)} profit</span></div>
+    <div class="grid2">
+      <div><label>Name</label><input id="cName" value="${esc(c.name)}"></div>
+      <div><label>Type</label><select id="cType">${['brand','distro','shop','other'].map(t => `<option ${c.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div><label>Contact</label><input id="cContact" value="${esc(c.contact_name || '')}"></div>
+      <div><label>Email</label><input id="cEmail" value="${esc(c.email || '')}"></div>
+      <div><label>Phone</label><input id="cPhone" value="${esc(c.phone || '')}"></div>
+      <div><label>Terms</label><input id="cTerms" value="${esc(c.terms || '')}" placeholder="Prepaid, Net 15…"></div>
+      <div><label>Ship to (line 1)</label><input id="cA1" value="${esc(c.ship_addr1 || '')}"></div>
+      <div><label>Ship to (line 2)</label><input id="cA2" value="${esc(c.ship_addr2 || '')}"></div>
+    </div>
+    <div class="f" style="margin-top:10px"><label>Notes</label><textarea id="cNotes">${esc(c.notes || '')}</textarea></div>
+    <div class="row"><label class="muted"><input type="checkbox" id="cActive" ${c.active ? 'checked' : ''} style="min-width:auto"> Active</label><div class="sp"></div><button class="btn pri" onclick="clientSave(${c.id})">Save client</button></div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="row"><h3 style="font-size:1rem">${esc(c.name)} price list <span class="muted">(${prices.length} products)</span></h3><div class="sp"></div>
+      <span class="muted">Managed in the quote builder (Price Lists tab)</span></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Product</th><th class="n">Their price</th><th class="n">Our cost</th><th class="n">Margin</th><th class="n">Updated</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div>
+  ${myOrders ? `<div class="card" style="margin-top:16px"><h3 style="font-size:1rem;margin-bottom:6px">Orders</h3><table><tbody>${myOrders}</tbody></table></div>` : ''}`;
+}
+function renderClientsList() { document.querySelectorAll('.clist button').forEach(b => b.classList.remove('on')); renderClients(); }
+async function clientSave(id) {
+  const v = k => $(k).value.trim();
+  const r = await sb.from('clients').update({ name: v('cName'), type: $('cType').value, contact_name: v('cContact') || null, email: v('cEmail') || null, phone: v('cPhone') || null, terms: v('cTerms') || null, ship_addr1: v('cA1') || null, ship_addr2: v('cA2') || null, notes: $('cNotes').value.trim() || null, active: $('cActive').checked }).eq('id', id);
+  if (r.error) return fail(r.error);
+  const { data } = await sb.from('clients').select('*').order('name'); clients = data || []; toast('Saved'); renderClients();
+}
+async function clientImport() {
+  const { data } = await sb.from('quotes').select('type,client_name,contact_name,client_email,ship_addr1,ship_addr2');
+  const have = new Set(clients.map(c => c.name.toLowerCase()));
+  const seen = new Set(), add = [];
+  (data || []).filter(c => c.type === 'client').concat((data || []).filter(c => c.type === 'quote')).forEach(c => {      // saved clients first, then names found only on quotes
+    const n = (c.client_name || '').trim(), k = n.toLowerCase();
+    if (!n || have.has(k) || seen.has(k)) return; seen.add(k);
+    add.push({ name: n, contact_name: c.contact_name || null, email: c.client_email || null, ship_addr1: c.ship_addr1 || null, ship_addr2: c.ship_addr2 || null });
+  });
+  if (!add.length) return toast('No new saved clients to import.');
+  const r = await sb.from('clients').insert(add); if (r.error) return fail(r.error);
+  const c = await sb.from('clients').select('*').order('name'); clients = c.data || []; toast('Imported ' + add.length + ' clients'); renderClients();
+}
+
+// ═══ TEAM & ACCESS (admin) ═════════════════════════════════════════════════
+let TEAM = [], WH_ADDR = '';
+const ROLE_LABEL = { pending: 'Waiting for approval', admin: 'Admin (Nexnova)', manufacturer: 'Manufacturer', client: 'Client', warehouse: 'Warehouse' };
+async function teamBadge() {
+  const r = await sb.from('user_roles').select('user_id', { count: 'exact', head: true }).eq('role', 'pending');
+  const n = r.count || 0, b = $('teamBadge'); b.textContent = n; b.classList.toggle('hide', !n);
+}
+async function teamLoad() {
+  const [r, w] = await Promise.all([sb.from('user_roles').select('*').order('created_at', { ascending: false }), sb.from('app_settings').select('value').eq('key', 'warehouse_address').maybeSingle()]);
+  if (r.error) { $('viewTeam').innerHTML = `<div class="card"><b>Team &amp; Access needs a one-time setup.</b><div class="muted" style="margin-top:6px">Run <b>nexnova_portals.sql</b> in the Nexnova Supabase SQL editor, then reload. (${esc(r.error.message)})</div></div>`; return; }
+  TEAM = r.data || []; WH_ADDR = (w.data && w.data.value) || ''; teamRender(); teamBadge();
+}
+function teamRow(u) {
+  const me = u.user_id === user.id;
+  const clientSel = `<select id="tc${u.user_id}" style="min-width:150px;${u.role === 'client' || u.role === 'pending' ? '' : 'display:none'}"><option value="">Which client?</option>${clients.map(c => `<option value="${c.id}" ${u.client_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+  return `<tr class="${u.role === 'pending' ? 'pendrow' : ''}"><td><b>${esc(u.full_name || '(no name)')}</b><div class="muted">${esc(u.company || '')}</div></td><td>${esc(u.email || '')}<div class="muted">joined ${esc(fdate(u.created_at))}</div></td>
+    <td><select id="tr${u.user_id}" ${me ? 'disabled' : ''} onchange="teamRoleChanged('${u.user_id}')">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select> ${clientSel}</td>
+    <td class="n">${me ? '<span class="muted">You</span>' : `<button class="btn sm pri" onclick="teamSave('${u.user_id}')">${u.role === 'pending' ? 'Approve' : 'Save'}</button> <button class="btn sm del" onclick="teamRemove('${u.user_id}')">Remove</button>`}</td></tr>`;
+}
+function teamRender() {
+  const pend = TEAM.filter(u => u.role === 'pending'), rest = TEAM.filter(u => u.role !== 'pending');
+  const tbl = list => `<table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${list.map(teamRow).join('')}</tbody></table>`;
+  $('viewTeam').innerHTML = `
+    <div class="row" style="margin-bottom:14px"><h2>Team &amp; Access</h2></div>
+    <div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:6px">Waiting for approval ${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</h3>
+      ${pend.length ? tbl(pend) + '<div class="muted" style="margin-top:8px">Pick a role (and the client, for client accounts), then Approve. Until then they can sign in but see nothing.</div>' : '<div class="muted">Nobody is waiting. New accounts show up here after they sign up on the login page.</div>'}</div>
+    <div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:6px">Everyone with access</h3>${rest.length ? tbl(rest) : '<div class="muted">No one yet.</div>'}
+      <div class="muted" style="margin-top:8px"><b>Manufacturer</b> sees orders to make, where to ship, quantities, and can set Making / Packed / Shipped and add tracking. Never prices or costs.<br><b>Client</b> sees only their own orders, their own prices, and tracking.</div></div>
+    <div class="card"><h3 style="margin-bottom:6px">Our warehouse address</h3>
+      <div class="muted" style="margin-bottom:8px">Shown to the manufacturer on orders set to "To our warehouse first".</div>
+      <textarea id="whAddr" rows="4" style="width:100%;max-width:520px" placeholder="Company name&#10;Street address&#10;City, State ZIP&#10;Phone">${esc(WH_ADDR)}</textarea>
+      <div style="margin-top:8px"><button class="btn pri" onclick="teamWarehouse()">Save address</button></div></div>`;
+}
+function teamRoleChanged(uid) {
+  const r = $('tr' + uid).value, c = $('tc' + uid);
+  if (c) c.style.display = (r === 'client') ? '' : 'none';
+}
+async function teamSave(uid) {
+  const role = $('tr' + uid).value, cid = $('tc' + uid) ? +$('tc' + uid).value || null : null;
+  if (role === 'client' && !cid) return toast('Pick which client this account belongs to.', true);
+  const r = await sb.from('user_roles').update({ role, client_id: role === 'client' ? cid : null }).eq('user_id', uid);
+  if (r.error) return fail(r.error);
+  toast('Saved'); teamLoad();
+}
+async function teamRemove(uid) {
+  if (!confirm('Remove this person\'s access? They will go back to "waiting for approval".')) return;
+  const r = await sb.from('user_roles').update({ role: 'pending', client_id: null }).eq('user_id', uid);
+  if (r.error) return fail(r.error); teamLoad();
+}
+async function teamWarehouse() {
+  const r = await sb.from('app_settings').upsert({ key: 'warehouse_address', value: $('whAddr').value.trim(), updated_at: new Date().toISOString() });
+  if (r.error) return fail(r.error); toast('Warehouse address saved');
+}
+
+// ═══ MANUFACTURER PORTAL ═══════════════════════════════════════════════════
+let MFR = { orders: [], wh: '', f: 'todo' };
+const MFR_CARR = ['DHL', 'FedEx', 'UPS', 'EMS', 'SF Express', 'USPS', 'Other'];
+const MFR_LABEL = { new: 'To make', sourcing: 'Making', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered' };
+async function mfrLoad() {
+  const r = await sb.rpc('mfr_orders');
+  if (r.error) { $('viewPortal').innerHTML = `<div class="card" style="max-width:560px;margin:40px auto"><b>Could not load orders.</b><div class="muted" style="margin-top:6px">${esc(r.error.message)}</div><button class="btn pri" style="margin-top:12px" onclick="mfrLoad()">Try again</button></div>`; return; }
+  MFR.orders = (r.data && r.data.orders) || []; MFR.wh = (r.data && r.data.warehouse_address) || ''; mfrRender();
+}
+const mfrGroup = o => (o.status === 'new' || o.status === 'sourcing') ? 'todo' : o.status === 'packed' ? 'packed' : 'done';
+function mfrRender() {
+  const cnt = k => MFR.orders.filter(o => k === 'all' || mfrGroup(o) === k).length;
+  const tabs = [['todo', 'To make'], ['packed', 'Packed, ready to ship'], ['done', 'Shipped'], ['all', 'All']];
+  const list = MFR.orders.filter(o => MFR.f === 'all' || mfrGroup(o) === MFR.f);
+  $('viewPortal').innerHTML = `<div style="max-width:980px;margin:0 auto">
+    <div class="row" style="margin-bottom:6px"><h2>Orders to fulfill</h2><div class="sp"></div><button class="btn sm" onclick="mfrLoad()">Refresh</button></div>
+    <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${MFR.f === k ? 'on' : ''}" onclick="MFR.f='${k}';mfrRender()">${l} · ${cnt(k)}</button>`).join('')}</div>
+    ${list.map(mfrCard).join('') || '<div class="card muted" style="text-align:center;padding:30px">Nothing here right now.</div>'}</div>`;
+}
+function mfrCard(o) {
+  const st = o.ship_to || {}, wh = o.route === 'warehouse';
+  const addr = [st.name, st.contact && st.contact !== st.name ? 'Attn: ' + st.contact : '', st.addr1, st.addr2, st.phone ? 'Tel: ' + st.phone : ''].filter(Boolean);
+  const missing = !(st.addr1 || '').trim();
+  const idx = ['new', 'sourcing', 'packed', 'shipped', 'delivered'].indexOf(o.status);
+  const prog = ['new', 'sourcing', 'packed', 'shipped', 'delivered'].map((k, i) => `<div class="pg ${i < idx ? 'done' : i === idx ? 'cur' : ''}"><i></i><span>${MFR_LABEL[k]}</span></div>`).join('');
+  const units = (o.items || []).reduce((s, i) => s + num(i.packs) * num(i.pack_size), 0);
+  const items = (o.items || []).map(i => `<tr><td>${esc(i.product)}</td><td class="n">${num(i.packs).toLocaleString()} ${i.unit === 'box' ? 'box' : 'kit'}${num(i.packs) === 1 ? '' : 's'}${i.unit === 'box' ? '' : ' of ' + num(i.pack_size)}</td><td class="n"><b>${(num(i.packs) * num(i.pack_size)).toLocaleString()}</b> ${i.unit === 'box' ? 'boxes' : 'vials'}</td></tr>`).join('');
+  const ships = (o.shipments || []).map(s => `<div class="evt"><time>${s.shipped_at ? esc(fdate(s.shipped_at + 'T12:00:00')) : ''}</time><div>${esc(s.carrier || '')} ${trackLink(s) || ''} ${s.note ? '<span class="muted">· ' + esc(s.note) + '</span>' : ''}${s.delivered_at ? ' <span class="tag st-delivered">Delivered</span>' : ''}</div></div>`).join('');
+  const notes = (o.events || []).filter(e => e.kind === 'note').map(e => `<div class="evt"><time>${esc(fdt(e.at))}</time><div>${esc(e.body)} <span class="muted">· ${esc(e.by || '')}</span></div></div>`).join('');
+  let action = '';
+  if (o.status === 'new') action = `<button class="btn pri" onclick="mfrStatus(${o.id},'sourcing')">Start making this order</button>`;
+  else if (o.status === 'sourcing') action = `<button class="btn pri" onclick="mfrStatus(${o.id},'packed')">Mark as packed</button>`;
+  const canShip = o.status !== 'delivered';
+  return `<div class="card ocard" style="margin-bottom:14px">
+    <div class="row"><h3 style="font-size:1.1rem">${esc(o.order_no)}</h3><span class="tag st-${o.status}">${MFR_LABEL[o.status] || o.status}</span>
+      <span class="tag ${wh ? 'dest-wh' : 'dest-dir'}">${wh ? 'Ship to Nexnova warehouse' : 'Ship direct to client'}</span>
+      <div class="sp"></div><span class="muted">${esc(fdate(o.created_at))} · ${units.toLocaleString()} units${o.po_number ? ' · PO ' + esc(o.po_number) : ''}</span></div>
+    <div class="prog">${prog}</div>
+    <div class="grid2" style="margin-top:12px">
+      <div><label>Ship to</label><div class="addr ${missing ? 'warn' : ''}">${missing ? 'Address not provided yet. Please wait or contact Nexnova before shipping.' : addr.map(esc).join('<br>')}</div></div>
+      <div><label>Items to make</label><table><tbody>${items}</tbody></table></div></div>
+    <div class="row" style="margin-top:12px">${action}
+      ${canShip && o.status !== 'new' ? `<details class="shipbox"><summary class="btn ${o.status === 'packed' ? 'pri' : ''}">${o.status === 'shipped' ? 'Add another shipment' : 'Enter shipping / tracking'}</summary>
+        <div class="row" style="margin-top:10px"><select id="mc${o.id}">${MFR_CARR.map(c => `<option>${c}</option>`).join('')}</select>
+          <input id="mt${o.id}" placeholder="Tracking number" style="flex:1;min-width:180px"><input id="ms${o.id}" placeholder="Note (e.g. box 1 of 2)" style="width:180px">
+          <button class="btn pri" onclick="mfrShip(${o.id})">Mark shipped</button></div>
+        <div class="muted" style="margin-top:4px">This marks the order Shipped and shows the tracking number to Nexnova${wh ? '' : ' and the client'}.</div></details>` : ''}</div>
+    ${ships ? `<div style="margin-top:10px"><label>Shipments</label>${ships}</div>` : ''}
+    <div style="margin-top:12px"><label>Messages</label>
+      <div class="row"><input id="mn${o.id}" placeholder="Write a note to Nexnova (delay, damage, question…)" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')mfrNote(${o.id})"><button class="btn" onclick="mfrNote(${o.id})">Send</button></div>
+      ${notes}</div></div>`;
+}
+async function mfrStatus(id, st) { const r = await sb.rpc('mfr_set_status', { p_order: id, p_status: st }); if (r.error) return fail(r.error); toast('Updated'); mfrLoad(); }
+async function mfrShip(id) {
+  const no = $('mt' + id).value.trim();
+  if (!no && !confirm('Mark shipped without a tracking number?')) return;
+  const r = await sb.rpc('mfr_add_shipment', { p_order: id, p_carrier: $('mc' + id).value, p_tracking: no, p_note: $('ms' + id).value.trim() });
+  if (r.error) return fail(r.error); toast('Marked shipped'); MFR.f = 'done'; mfrLoad();
+}
+async function mfrNote(id) { const t = $('mn' + id).value.trim(); if (!t) return; const r = await sb.rpc('mfr_add_note', { p_order: id, p_text: t }); if (r.error) return fail(r.error); toast('Sent'); mfrLoad(); }
+
+// ═══ CLIENT PORTAL ═════════════════════════════════════════════════════════
+let CLI = { orders: [], f: 'open' };
+const CLI_STEPS = [['new', 'Received'], ['sourcing', 'In production'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['delivered', 'Delivered']];
+async function cliLoad() {
+  const r = await sb.rpc('client_orders');
+  if (r.error) { $('viewPortal').innerHTML = `<div class="card" style="max-width:560px;margin:40px auto"><b>Could not load your orders.</b><div class="muted" style="margin-top:6px">${esc(r.error.message)}</div><button class="btn pri" style="margin-top:12px" onclick="cliLoad()">Try again</button></div>`; return; }
+  CLI.orders = r.data || []; cliRender();
+}
+function cliRender() {
+  const open = o => o.status !== 'delivered';
+  const list = CLI.orders.filter(o => CLI.f === 'all' ? true : CLI.f === 'open' ? open(o) : !open(o));
+  const tabs = [['open', 'In progress'], ['done', 'Delivered'], ['all', 'All']];
+  const n = k => CLI.orders.filter(o => k === 'all' ? true : k === 'open' ? open(o) : !open(o)).length;
+  $('viewPortal').innerHTML = `<div style="max-width:900px;margin:0 auto">
+    <div class="row" style="margin-bottom:6px"><h2>Your orders</h2><div class="sp"></div><button class="btn sm" onclick="cliLoad()">Refresh</button></div>
+    <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${CLI.f === k ? 'on' : ''}" onclick="CLI.f='${k}';cliRender()">${l} · ${n(k)}</button>`).join('')}</div>
+    ${list.map(cliCard).join('') || '<div class="card muted" style="text-align:center;padding:30px">' + (CLI.orders.length ? 'No orders in this list.' : 'No orders yet. They will show up here as soon as one is placed.') + '</div>'}</div>`;
+}
+function cliCard(o) {
+  const idx = CLI_STEPS.findIndex(s => s[0] === o.status);
+  const prog = CLI_STEPS.map(([k, l], i) => `<div class="pg ${i < idx ? 'done' : i === idx ? 'cur' : ''}"><i></i><span>${l}</span></div>`).join('');
+  let sub = 0;
+  const items = (o.items || []).map(i => { const u = num(i.packs) * num(i.pack_size), t = u * num(i.unit_price); sub += t;
+    return `<tr><td>${esc(i.product)}</td><td class="n">${num(i.packs).toLocaleString()} ${i.unit === 'box' ? 'box' : 'kit'}${num(i.packs) === 1 ? '' : (i.unit === 'box' ? 'es' : 's')} (${u.toLocaleString()} ${i.unit === 'box' ? 'boxes' : 'vials'})</td><td class="n">${money(num(i.unit_price))}</td><td class="n">${money(t)}</td></tr>`; }).join('');
+  const total = sub + num(o.shipping_charge);
+  const ships = (o.shipments || []).map(s => `<div class="evt"><time>${s.shipped_at ? esc(fdate(s.shipped_at + 'T12:00:00')) : ''}</time><div>${esc(s.carrier || '')} ${trackLink(s) || '<span class="muted">tracking number coming</span>'}${s.delivered_at ? ' <span class="tag st-delivered">Delivered ' + esc(fdate(s.delivered_at + 'T12:00:00')) + '</span>' : ''}</div></div>`).join('');
+  const evs = (o.events || []).map(e => `<div class="evt"><time>${esc(fdt(e.at))}</time><div>${esc(e.body)}</div></div>`).join('');
+  return `<div class="card ocard" style="margin-bottom:14px">
+    <div class="row"><h3 style="font-size:1.1rem">${esc(o.order_no)}</h3><span class="tag st-${o.status}">${(CLI_STEPS.find(s => s[0] === o.status) || [0, o.status])[1]}</span>
+      <span class="tag pay-${o.payment_status}">${PAY_LABEL[o.payment_status] || ''}</span><div class="sp"></div><span class="muted">Placed ${esc(fdate(o.created_at))}${o.po_number ? ' · PO ' + esc(o.po_number) : ''}</span></div>
+    <div class="prog">${prog}</div>
+    ${ships ? `<div style="margin-top:12px"><label>Tracking</label>${ships}</div>` : ''}
+    <table style="margin-top:12px"><thead><tr><th>Product</th><th class="n">Quantity</th><th class="n">Price each</th><th class="n">Total</th></tr></thead><tbody>${items}
+      ${num(o.shipping_charge) ? `<tr><td colspan="3" class="n muted">Shipping</td><td class="n">${money(num(o.shipping_charge))}</td></tr>` : ''}
+      <tr><td colspan="3" class="n"><b>Order total</b></td><td class="n"><b>${money(total)}</b></td></tr></tbody></table>
+    ${evs ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Order history</summary>${evs}</details>` : ''}</div>`;
+}
+
+</script>
+</body>
+</html>
